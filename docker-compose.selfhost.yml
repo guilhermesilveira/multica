@@ -1,9 +1,14 @@
 # Self-hosting Docker Compose — starts PostgreSQL, backend, and frontend.
 #
-# Usage:
-#   cp .env.example .env
-#   # Edit .env — change JWT_SECRET at minimum
+# Usage (bundled Postgres — default):
+#   docker compose --profile bundled-postgres -f docker-compose.selfhost.yml up -d
+#
+# Usage (host/external Postgres):
+#   Set DATABASE_URL in .env to point at your Postgres instance, then:
 #   docker compose -f docker-compose.selfhost.yml up -d
+#
+# On macOS, use host.docker.internal to reach the host machine from Docker:
+#   DATABASE_URL=postgres://multica:multica@host.docker.internal:5432/multica?sslmode=disable
 #
 # Frontend: http://localhost:3000
 # Backend:  http://localhost:8080 (also used by CLI/daemon)
@@ -12,6 +17,7 @@ name: multica
 
 services:
   postgres:
+    profiles: [bundled-postgres]
     image: pgvector/pgvector:pg17
     environment:
       POSTGRES_DB: ${POSTGRES_DB:-multica}
@@ -30,15 +36,12 @@ services:
 
   backend:
     image: ${MULTICA_BACKEND_IMAGE:-ghcr.io/multica-ai/multica-backend}:${MULTICA_IMAGE_TAG:-latest}
-    depends_on:
-      postgres:
-        condition: service_healthy
     ports:
       - "${PORT:-8080}:8080"
     volumes:
       - backend_uploads:/app/data/uploads
     environment:
-      DATABASE_URL: postgres://${POSTGRES_USER:-multica}:${POSTGRES_PASSWORD:-multica}@postgres:5432/${POSTGRES_DB:-multica}?sslmode=disable
+      DATABASE_URL: ${DATABASE_URL:-postgres://${POSTGRES_USER:-multica}:${POSTGRES_PASSWORD:-multica}@postgres:5432/${POSTGRES_DB:-multica}?sslmode=disable}
       PORT: "8080"
       METRICS_ADDR: ${METRICS_ADDR:-}
       JWT_SECRET: ${JWT_SECRET:-change-me-in-production}
@@ -58,9 +61,9 @@ services:
       APP_ENV: ${APP_ENV:-production}
       MULTICA_DEV_VERIFICATION_CODE: ${MULTICA_DEV_VERIFICATION_CODE:-}
       MULTICA_APP_URL: ${MULTICA_APP_URL:-http://localhost:3000}
-      ALLOW_SIGNUP: ${ALLOW_SIGNUP:-true}                                     
-      ALLOWED_EMAILS: ${ALLOWED_EMAILS:-}                                     
-      ALLOWED_EMAIL_DOMAINS: ${ALLOWED_EMAIL_DOMAINS:-} 
+      ALLOW_SIGNUP: ${ALLOW_SIGNUP:-true}
+      ALLOWED_EMAILS: ${ALLOWED_EMAILS:-}
+      ALLOWED_EMAIL_DOMAINS: ${ALLOWED_EMAIL_DOMAINS:-}
     restart: unless-stopped
 
   frontend:
